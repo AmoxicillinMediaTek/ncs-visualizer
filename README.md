@@ -28,7 +28,7 @@ visualizer videos.
 * **Real time reaction to the music**: the bass makes the ring pulse, the mids
   create ripples along the inner edge and the highs make the sparkles sparkle.
   When nothing is playing the ring keeps a gentle idle animation.
-* **Per ring colour**: yellow by default, 16 named colours and any `#RRGGBB`
+* **Per ring colour**: yellow by default, 15 named colours and any `#RRGGBB`
   value are supported.
 * **Local audio playback** of `.ogg` and `.mp3` files that live in your own
   installation — the files are never uploaded anywhere.
@@ -41,8 +41,8 @@ visualizer videos.
 ### The entity
 
 `NcsvRingEntity` is a custom vanilla entity type (`ncsv_visualizer:ring`).
-It is registered with `SpawnGroup.MISC`, has no gravity, no collision and is
-invulnerable. `isInteractable()`, `canHit()` and `canBeHitByProjectile()` are
+It is registered with `MobCategory.MISC`, has no gravity, no collision and is
+invulnerable. `isPickable()`, `isAttackable()` and `canBeHitByProjectile()` are
 overridden so that the ring has **no interaction hitbox** and can neither be
 targeted nor attacked.
 
@@ -56,7 +56,7 @@ means they are synchronised to every client automatically:
 | `AudioFile` | `String` | name of the audio file that should play |
 | `AudioStartTime` | `long` | world time (in ticks) at which playback started |
 
-The same values are written to the entity's NBT (`WriteView` / `ReadView`), so
+The same values are written to the entity's NBT (`ValueOutput` / `ValueInput`), so
 rings are **saved with the world** and come back after a restart or after
 `/reload`.
 
@@ -65,12 +65,12 @@ rings are **saved with the world** and come back after a restart or after
 Rendering happens entirely on the client, in `src/client`:
 
 * `NcsvRingRenderState` extends the vanilla `EntityRenderState` and is filled
-  in `updateRenderState(...)`, which the vanilla renderer calls for every
+  in `extractRenderState(...)`, which the vanilla renderer calls for every
   tracked entity, every frame.
 * `NcsvRingRenderer` extends the vanilla `EntityRenderer` and uses the 1.21.11
   **render state / submit system**: it rotates the matrix stack by
   `CameraRenderState.orientation` (that is the billboard) and then calls
-  `OrderedRenderCommandQueue#submitCustom(...)`.
+  `SubmitNodeCollector#submitCustomGeometry(...)`.
 * The draw call itself is a custom `RenderPipeline`
   (`ncsv_visualizer:pipeline/ring`) with **additive blending**, no depth
   writes, no culling and its own shaders
