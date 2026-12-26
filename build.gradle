@@ -76,5 +76,19 @@ tasks.register("printClasspath") {
 		mainCp.files.each { println "MAIN: ${it}" }
 		println "=== client compileClasspath ==="
 		clientCp.files.each { println "CLIENT: ${it}" }
+		def mcJar = mainCp.files.find { it.name.startsWith("minecraft-common") }
+		println "=== minecraft-common: ${mcJar} size=${mcJar?.length()} ==="
+		if (mcJar != null) {
+			def zf = new java.util.zip.ZipFile(mcJar)
+			try {
+				def names = zf.entries().collect { it.name }
+				println "entry count: ${names.size()}"
+				println "first entries: ${names.take(25)}"
+				println "matching: ${names.findAll { it.contains('Registries') || it == 'net/minecraft/world/World.class' || it == 'net/minecraft/entity/Entity.class' }.take(25)}"
+				println "net/minecraft top packages: ${names.findAll { it.startsWith('net/minecraft/') }.collect { it.split('/')[2] }.unique().take(40)}"
+			} finally {
+				zf.close()
+			}
+		}
 	}
 }
