@@ -66,3 +66,15 @@ jar {
 		rename { "${it}_${projectName}" }
 	}
 }
+
+// Temporary diagnostic task, used by CI to inspect the compile classpath.
+tasks.register("printClasspath") {
+	def mainCp = sourceSets.main.compileClasspath
+	def clientCp = sourceSets.client.compileClasspath
+	doLast {
+		println "=== main compileClasspath ==="
+		mainCp.files.each { println "MAIN: ${it}" }
+		println "=== client compileClasspath ==="
+		clientCp.files.each { println "CLIENT: ${it}" }
+	}
+}
