@@ -24,10 +24,17 @@ public final class NcsvEntities {
 			EntityType.Builder.<NcsvRingEntity>create(NcsvRingEntity::new, SpawnGroup.MISC)
 					.dimensions(0.4F, 0.4F)
 					.eyeHeight(0.0F)
+					.nameTagAttachment(1.4F)
 					.maxTrackingRange(32)
 					.trackingTickInterval(1)
 					.dropsNothing()
 					.build(RING_KEY));
+
+	static {
+		// Touching the tracked data forces the class initialisation of the entity
+		// before the first instance is created.
+		NcsvRingEntity.RING_NAME.id();
+	}
 
 	private NcsvEntities() {
 	}

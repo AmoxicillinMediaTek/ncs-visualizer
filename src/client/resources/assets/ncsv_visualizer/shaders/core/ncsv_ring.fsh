@@ -1,7 +1,5 @@
 #version 330
 
-#moj_import <minecraft:globals.glsl>
-
 uniform sampler2D Sampler0;
 
 in vec4 vertexColor;

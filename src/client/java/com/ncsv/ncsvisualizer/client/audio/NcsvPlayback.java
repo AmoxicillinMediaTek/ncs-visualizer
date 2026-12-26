@@ -43,6 +43,13 @@ public final class NcsvPlayback {
 		AL10.alBufferData(this.bufferId, AL10.AL_FORMAT_MONO16, pcm, this.sampleRate);
 
 		this.sourceId = AL10.alGenSources();
+
+		if (this.bufferId == 0 || this.sourceId == 0) {
+			// There is no usable OpenAL device (for example when the sound system is
+			// disabled or the device was lost).
+			throw new IllegalStateException("Could not create OpenAL objects");
+		}
+
 		AL10.alSourcei(this.sourceId, AL10.AL_SOURCE_RELATIVE, 0);
 		AL10.alSourcef(this.sourceId, AL10.AL_GAIN, 1.0f);
 		AL10.alSourcei(this.sourceId, AL10.AL_LOOPING, 1);

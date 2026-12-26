@@ -64,6 +64,9 @@ public class NcsvRingRenderer extends EntityRenderer<NcsvRingEntity, NcsvRingRen
 
 		queue.submitCustom(matrices, this.layer, state);
 
+		// Draws the name tag of the ring (if it has one).
+		super.render(state, matrices, queue, cameraState);
+
 		NcsvSpectrumTexture.getInstance().flush();
 	}
 }

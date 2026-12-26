@@ -30,11 +30,14 @@ public final class NcsvAudioEngine {
 
 	/** Number of client ticks a playback may stay unseen before it is dropped. */
 	private static final int UNSEEN_TICKS = 40;
+	/** Time in milliseconds before a failed track is tried again. */
+	private static final long RETRY_DELAY_MILLIS = 2000L;
 
 	private final Map<Integer, NcsvPlayback> playbacks = new HashMap<>();
 	private final Map<Integer, String> pendingFiles = new HashMap<>();
 	private final Map<Integer, DecodedResult> decodedResults = new ConcurrentHashMap<>();
 	private final Map<Integer, Integer> lastSeen = new HashMap<>();
+	private final Map<Integer, Long> failedAt = new HashMap<>();
 
 	private final ExecutorService decoder = Executors.newSingleThreadExecutor(runnable -> {
 		Thread thread = new Thread(runnable, "NCS Visualizer Audio Decoder");
@@ -67,30 +70,42 @@ public final class NcsvAudioEngine {
 
 			this.pendingFiles.remove(id);
 			this.decodedResults.remove(id);
+			this.failedAt.remove(id);
 			return null;
 		}
 
 		if (playback == null) {
 			String pending = this.pendingFiles.get(id);
+			Long failure = this.failedAt.get(id);
+			boolean retryAllowed = failure == null || System.currentTimeMillis() - failure > RETRY_DELAY_MILLIS;
 
-			if (pending == null || !pending.equals(file)) {
+			if ((pending == null || !pending.equals(file)) && retryAllowed) {
 				this.pendingFiles.put(id, file);
 				this.decodedResults.remove(id);
+				this.failedAt.remove(id);
 				this.beginDecode(id, file, ring.getAudioStartTime());
 			}
 
 			DecodedResult result = this.decodedResults.remove(id);
 
 			if (result != null) {
-				this.pendingFiles.remove(id);
+				if (result.decoded() == null) {
+					// The file could not be decoded.
+					this.pendingFiles.remove(id);
+					this.failedAt.put(id, System.currentTimeMillis());
+					return null;
+				}
+
 				double offset = Math.max(0.0, (worldTime - result.startTime()) / 20.0);
 
 				try {
 					playback = new NcsvPlayback(file, result.decoded(), offset);
 					this.playbacks.put(id, playback);
+					this.pendingFiles.remove(id);
 				} catch (RuntimeException e) {
+					this.pendingFiles.remove(id);
+					this.failedAt.put(id, System.currentTimeMillis());
 					NcsvMod.LOGGER.error("Could not start audio {}", file, e);
-					return null;
 				}
 			}
 		}
@@ -126,8 +141,7 @@ public final class NcsvAudioEngine {
 			Map.Entry<Integer, NcsvPlayback> entry = iterator.next();
 			Integer seen = this.lastSeen.get(entry.getKey());
 
-			if (seen == null || this.tick - seen > UNSEEN_TICKS) {
-				entry.getValue().close();
+			if (seen == null || this.tick - seen > UNSEEN_TICKS) {				entry.getValue().close();
 				iterator.remove();
 				this.lastSeen.remove(entry.getKey());
 				this.pendingFiles.remove(entry.getKey());
@@ -147,6 +161,7 @@ public final class NcsvAudioEngine {
 		this.lastSeen.remove(entityId);
 		this.pendingFiles.remove(entityId);
 		this.decodedResults.remove(entityId);
+		this.failedAt.remove(entityId);
 	}
 
 	/** Stops every running audio. */
@@ -159,6 +174,7 @@ public final class NcsvAudioEngine {
 		this.lastSeen.clear();
 		this.pendingFiles.clear();
 		this.decodedResults.clear();
+		this.failedAt.clear();
 	}
 
 	/** Shuts the decoder thread down. */
@@ -184,6 +200,7 @@ public final class NcsvAudioEngine {
 			path = NcsvAudioFiles.resolve(fileName);
 		} catch (IOException e) {
 			NcsvMod.LOGGER.warn("Audio file {} is not available locally", fileName);
+			this.decodedResults.put(entityId, DecodedResult.FAILED);
 			return;
 		}
 
@@ -193,12 +210,13 @@ public final class NcsvAudioEngine {
 				this.decodedResults.put(entityId, new DecodedResult(decoded, startTime));
 			} catch (Exception e) {
 				NcsvMod.LOGGER.error("Could not decode audio file {}", path, e);
-				this.decodedResults.remove(entityId);
+				this.decodedResults.put(entityId, DecodedResult.FAILED);
 			}
 		});
 	}
 
 	/** Result of a background decode. */
 	private record DecodedResult(NcsvAudioDecoder.Decoded decoded, long startTime) {
+		static final DecodedResult FAILED = new DecodedResult(null, 0L);
 	}
 }

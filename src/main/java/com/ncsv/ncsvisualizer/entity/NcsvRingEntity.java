@@ -42,7 +42,7 @@ public class NcsvRingEntity extends Entity {
 		this.setNoGravity(true);
 		this.setInvulnerable(true);
 		this.noClip = true;
-		this.setCustomNameVisible(false);
+		this.setCustomNameVisible(true);
 	}
 
 	/** Registers the tracked data of this entity. Called once per entity instance. */
