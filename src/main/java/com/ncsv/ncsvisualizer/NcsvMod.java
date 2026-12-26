@@ -5,7 +5,7 @@ import com.ncsv.ncsvisualizer.util.NcsvPaths;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,7 +22,7 @@ public final class NcsvMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		// Touching the entity type class registers it with the vanilla registry.
-		Registries.ENTITY_TYPE.getId(NcsvEntities.RING);
+		BuiltInRegistries.ENTITY_TYPE.getId(NcsvEntities.RING);
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> NcsvCommand.register(dispatcher));
 

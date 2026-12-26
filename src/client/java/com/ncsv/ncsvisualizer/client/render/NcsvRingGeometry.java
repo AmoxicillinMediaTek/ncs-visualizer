@@ -1,7 +1,7 @@
 package com.ncsv.ncsvisualizer.client.render;
 
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 /**
  * Static geometry of a visualizer ring.
@@ -57,16 +57,15 @@ public final class NcsvRingGeometry {
 	/**
 	 * Writes the ring geometry into the given vertex consumer.
 	 *
-	 * @param entry    the matrix stack entry that positions the ring in the world
-	 * @param consumer the vertex consumer of the current render layer
+	 * @param pose     the pose that positions the ring in the world
+	 * @param consumer the vertex consumer of the current render type
 	 * @param row      the row of the spectrum texture that belongs to this ring
 	 * @param phase    animation phase in the range [0, 1)
 	 */
-	public static void emit(MatrixStack.Entry entry, VertexConsumer consumer, float row, float phase) {
+	public static void emit(PoseStack.Pose pose, VertexConsumer consumer, float row, float phase) {
 		for (int i = 0; i < VERTEX_COUNT; i++) {
 			int p = i * 3;
-			consumer.vertex(entry, POSITIONS[p], POSITIONS[p + 1], POSITIONS[p + 2]);
-			consumer.texture(row, phase);
+			consumer.addVertex(pose, POSITIONS[p], POSITIONS[p + 1], POSITIONS[p + 2]).setUv(row, phase);
 		}
 	}
 

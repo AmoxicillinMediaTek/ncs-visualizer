@@ -7,9 +7,9 @@ import java.util.Map;
 import com.ncsv.ncsvisualizer.NcsvMod;
 import com.ncsv.ncsvisualizer.client.audio.NcsvSpectrum;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 /**
  * A tiny data texture that carries the spectrum of every visible ring to the
@@ -35,11 +35,11 @@ public final class NcsvSpectrumTexture {
 	public static final int HEIGHT = 16;
 
 	/** Identifier the texture is registered under. */
-	public static final Identifier IDENTIFIER = Identifier.of(NcsvMod.MOD_ID, "textures/spectrum");
+	public static final Identifier IDENTIFIER = Identifier.fromNamespaceAndPath(NcsvMod.MOD_ID, "textures/spectrum");
 
 	private static NcsvSpectrumTexture instance;
 
-	private final NativeImageBackedTexture texture;
+	private final DynamicTexture texture;
 	private final Map<Integer, Integer> slots = new HashMap<>();
 	private final Map<Integer, Long> lastSeen = new HashMap<>();
 
@@ -47,8 +47,8 @@ public final class NcsvSpectrumTexture {
 	private boolean dirty;
 
 	private NcsvSpectrumTexture() {
-		this.texture = new NativeImageBackedTexture(() -> "NCS Visualizer Spectrum", WIDTH, HEIGHT, false);
-		MinecraftClient.getInstance().getTextureManager().registerTexture(IDENTIFIER, this.texture);
+		this.texture = new DynamicTexture(() -> "NCS Visualizer Spectrum", WIDTH, HEIGHT, false);
+		Minecraft.getInstance().getTextureManager().register(IDENTIFIER, this.texture);
 	}
 
 	public static synchronized NcsvSpectrumTexture getInstance() {
@@ -119,7 +119,7 @@ public final class NcsvSpectrumTexture {
 
 	private void set(int row, int column, int red, int green, int blue, int alpha) {
 		int argb = (alpha << 24) | (red << 16) | (green << 8) | blue;
-		this.texture.getImage().setColorArgb(column, row, argb);
+		this.texture.getPixels().setPixel(column, row, argb);
 	}
 
 	private static int clamp(float value) {

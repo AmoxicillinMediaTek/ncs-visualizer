@@ -1,17 +1,17 @@
 package com.ncsv.ncsvisualizer.entity;
 
 import com.ncsv.ncsvisualizer.util.NcsvColors;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandler;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.storage.ReadView;
-import net.minecraft.storage.WriteView;
-import net.minecraft.world.World;
+
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 /**
  * A single audio visualizer ring.
@@ -28,20 +28,20 @@ public class NcsvRingEntity extends Entity {
 	private static final String NBT_AUDIO_START = "AudioStartTime";
 
 	/** Display name of the ring. Unique across all rings of a server. */
-	public static final TrackedData<String> RING_NAME = DataTracker.registerData(NcsvRingEntity.class, TrackedDataHandler.create(PacketCodecs.STRING));
+	public static final EntityDataAccessor<String> RING_NAME = SynchedEntityData.defineId(NcsvRingEntity.class, EntityDataSerializers.STRING);
 	/** Packed RGB colour of the ring. */
-	public static final TrackedData<Integer> RING_COLOR = DataTracker.registerData(NcsvRingEntity.class, TrackedDataHandler.create(PacketCodecs.VAR_INT));
+	public static final EntityDataAccessor<Integer> RING_COLOR = SynchedEntityData.defineId(NcsvRingEntity.class, EntityDataSerializers.INT);
 	/** Name of the audio file that should be played, empty when nothing is playing. */
-	public static final TrackedData<String> AUDIO_FILE = DataTracker.registerData(NcsvRingEntity.class, TrackedDataHandler.create(PacketCodecs.STRING));
+	public static final EntityDataAccessor<String> AUDIO_FILE = SynchedEntityData.defineId(NcsvRingEntity.class, EntityDataSerializers.STRING);
 	/** World time (in ticks) at which the current audio file was started. */
-	public static final TrackedData<Long> AUDIO_START_TIME = DataTracker.registerData(NcsvRingEntity.class, TrackedDataHandler.create(PacketCodecs.VAR_LONG));
+	public static final EntityDataAccessor<Long> AUDIO_START_TIME = SynchedEntityData.defineId(NcsvRingEntity.class, EntityDataSerializers.LONG);
 
-	public NcsvRingEntity(EntityType<? extends NcsvRingEntity> type, World world) {
-		super(type, world);
+	public NcsvRingEntity(EntityType<? extends NcsvRingEntity> type, Level level) {
+		super(type, level);
 
 		this.setNoGravity(true);
 		this.setInvulnerable(true);
-		this.noClip = true;
+		this.noPhysics = true;
 		this.setCustomNameVisible(true);
 	}
 
@@ -52,11 +52,11 @@ public class NcsvRingEntity extends Entity {
 	}
 
 	@Override
-	protected void initDataTracker(DataTracker.Builder builder) {
-		builder.add(RING_NAME, "");
-		builder.add(RING_COLOR, NcsvColors.DEFAULT);
-		builder.add(AUDIO_FILE, "");
-		builder.add(AUDIO_START_TIME, 0L);
+	protected void defineSynchedData(SynchedEntityData.Builder builder) {
+		builder.define(RING_NAME, "");
+		builder.define(RING_COLOR, NcsvColors.DEFAULT);
+		builder.define(AUDIO_FILE, "");
+		builder.define(AUDIO_START_TIME, 0L);
 	}
 
 	// ------------------------------------------------------------------
@@ -64,12 +64,12 @@ public class NcsvRingEntity extends Entity {
 	// ------------------------------------------------------------------
 
 	@Override
-	public boolean isInteractable() {
+	public boolean isPickable() {
 		return false;
 	}
 
 	@Override
-	public boolean canHit() {
+	public boolean isAttackable() {
 		return false;
 	}
 
@@ -84,7 +84,12 @@ public class NcsvRingEntity extends Entity {
 	}
 
 	@Override
-	public boolean isCollidable(Entity other) {
+	public boolean canCollideWith(Entity other) {
+		return false;
+	}
+
+	@Override
+	public boolean canBeCollidedWith(Entity other) {
 		return false;
 	}
 
@@ -94,13 +99,13 @@ public class NcsvRingEntity extends Entity {
 	}
 
 	@Override
-	public boolean damage(ServerWorld world, DamageSource source, float amount) {
+	public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
 		// Rings can never be damaged.
 		return false;
 	}
 
 	@Override
-	protected boolean shouldTickBlockCollision() {
+	protected boolean isAffectedByBlocks() {
 		return false;
 	}
 
@@ -108,16 +113,16 @@ public class NcsvRingEntity extends Entity {
 	public void tick() {
 		super.tick();
 
-		if (this.getEntityWorld() instanceof ServerWorld serverWorld) {
-			NcsvRingIndex.register(serverWorld, this);
+		if (this.level() instanceof ServerLevel serverLevel) {
+			NcsvRingIndex.register(serverLevel, this);
 		}
 	}
 
 	@Override
-	public void onRemove(Entity.RemovalReason reason) {
-		super.onRemove(reason);
+	public void onRemoval(Entity.RemovalReason reason) {
+		super.onRemoval(reason);
 
-		if (this.getEntityWorld() instanceof ServerWorld serverWorld) {
+		if (this.level() instanceof ServerLevel) {
 			NcsvRingIndex.unregister(this);
 		}
 	}
@@ -127,33 +132,33 @@ public class NcsvRingEntity extends Entity {
 	// ------------------------------------------------------------------
 
 	public String getRingName() {
-		return this.getDataTracker().get(RING_NAME);
+		return this.getEntityData().get(RING_NAME);
 	}
 
 	public void setRingName(String name) {
-		this.getDataTracker().set(RING_NAME, name == null ? "" : name);
+		this.getEntityData().set(RING_NAME, name == null ? "" : name);
 	}
 
 	public int getRingColor() {
-		return this.getDataTracker().get(RING_COLOR);
+		return this.getEntityData().get(RING_COLOR);
 	}
 
 	public void setRingColor(int color) {
-		this.getDataTracker().set(RING_COLOR, color);
+		this.getEntityData().set(RING_COLOR, color);
 	}
 
 	public String getAudioFile() {
-		return this.getDataTracker().get(AUDIO_FILE);
+		return this.getEntityData().get(AUDIO_FILE);
 	}
 
 	public long getAudioStartTime() {
-		return this.getDataTracker().get(AUDIO_START_TIME);
+		return this.getEntityData().get(AUDIO_START_TIME);
 	}
 
 	/** Starts (or stops, when the file name is empty) audio playback on every client. */
 	public void setAudioFile(String fileName, long startTime) {
-		this.getDataTracker().set(AUDIO_FILE, fileName == null ? "" : fileName);
-		this.getDataTracker().set(AUDIO_START_TIME, startTime);
+		this.getEntityData().set(AUDIO_FILE, fileName == null ? "" : fileName);
+		this.getEntityData().set(AUDIO_START_TIME, startTime);
 	}
 
 	// ------------------------------------------------------------------
@@ -161,17 +166,17 @@ public class NcsvRingEntity extends Entity {
 	// ------------------------------------------------------------------
 
 	@Override
-	protected void writeCustomData(WriteView view) {
-		view.putString(NBT_NAME, this.getRingName());
-		view.putInt(NBT_COLOR, this.getRingColor());
-		view.putString(NBT_AUDIO, this.getAudioFile());
-		view.putLong(NBT_AUDIO_START, this.getAudioStartTime());
+	protected void addAdditionalSaveData(ValueOutput output) {
+		output.putString(NBT_NAME, this.getRingName());
+		output.putInt(NBT_COLOR, this.getRingColor());
+		output.putString(NBT_AUDIO, this.getAudioFile());
+		output.putLong(NBT_AUDIO_START, this.getAudioStartTime());
 	}
 
 	@Override
-	protected void readCustomData(ReadView view) {
-		this.setRingName(view.getString(NBT_NAME, ""));
-		this.setRingColor(view.getInt(NBT_COLOR, NcsvColors.DEFAULT));
-		this.setAudioFile(view.getString(NBT_AUDIO, ""), view.getLong(NBT_AUDIO_START, 0L));
+	protected void readAdditionalSaveData(ValueInput input) {
+		this.setRingName(input.getStringOr(NBT_NAME, ""));
+		this.setRingColor(input.getIntOr(NBT_COLOR, NcsvColors.DEFAULT));
+		this.setAudioFile(input.getStringOr(NBT_AUDIO, ""), input.getLongOr(NBT_AUDIO_START, 0L));
 	}
 }

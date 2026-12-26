@@ -13,6 +13,7 @@
 	},
 	"license": "MIT",
 	"environment": "*",
+	"accessWidener": "ncsv_visualizer.accesswidener",
 	"entrypoints": {
 		"main": [
 			"com.ncsv.ncsvisualizer.NcsvMod"

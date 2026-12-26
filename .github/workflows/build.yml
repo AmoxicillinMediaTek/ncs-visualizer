@@ -25,9 +25,6 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Inspect compile classpath
-        run: ./gradlew printClasspath --console=plain || true
-
       - name: Build
         run: ./gradlew build --stacktrace
 

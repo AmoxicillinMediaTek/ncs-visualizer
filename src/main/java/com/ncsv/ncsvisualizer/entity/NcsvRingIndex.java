@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.server.level.ServerLevel;
 
 /**
  * Server side index of all known visualizer rings.
@@ -31,8 +31,8 @@ public final class NcsvRingIndex {
 	 * Adds the ring to the index. When the name is already taken by a different,
 	 * still existing ring the newcomer is renamed so that names stay unique.
 	 */
-	public static void register(ServerWorld world, NcsvRingEntity ring) {
-		MinecraftServer server = world.getServer();
+	public static void register(ServerLevel level, NcsvRingEntity ring) {
+		MinecraftServer server = level.getServer();
 
 		if (server == null) {
 			return;

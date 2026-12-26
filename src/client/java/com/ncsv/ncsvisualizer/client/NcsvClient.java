@@ -28,7 +28,7 @@ public final class NcsvClient implements ClientModInitializer {
 		EntityRendererRegistry.register(NcsvEntities.RING, NcsvRingRenderer::new);
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
-			if (client.world == null) {
+			if (client.level == null) {
 				NcsvAudioEngine.getInstance().stopAll();
 			} else {
 				NcsvAudioEngine.getInstance().tick(client);

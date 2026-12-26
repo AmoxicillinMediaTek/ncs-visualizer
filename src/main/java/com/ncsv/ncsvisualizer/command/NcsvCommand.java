@@ -17,16 +17,15 @@ import com.ncsv.ncsvisualizer.entity.NcsvRingIndex;
 import com.ncsv.ncsvisualizer.util.NcsvAudioFiles;
 import com.ncsv.ncsvisualizer.util.NcsvColors;
 
-import net.minecraft.command.CommandSource;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Implementation of the {@code /ncsv} command tree.
@@ -38,34 +37,34 @@ public final class NcsvCommand {
 	private NcsvCommand() {
 	}
 
-	public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-		dispatcher.register(CommandManager.literal("ncsv")
-				.requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
-				.then(CommandManager.literal("create")
-						.then(CommandManager.argument("name", StringArgumentType.string())
+	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+		dispatcher.register(Commands.literal("ncsv")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.then(Commands.literal("create")
+						.then(Commands.argument("name", StringArgumentType.string())
 								.executes(context -> create(context, StringArgumentType.getString(context, "name"), NcsvColors.DEFAULT))
-								.then(CommandManager.argument("color", StringArgumentType.string())
-										.suggests((context, builder) -> CommandSource.suggestMatching(NcsvColors.names(), builder))
+								.then(Commands.argument("color", StringArgumentType.string())
+										.suggests((context, builder) -> SharedSuggestionProvider.suggest(NcsvColors.names(), builder))
 										.executes(context -> create(context,
 												StringArgumentType.getString(context, "name"),
 												NcsvColors.parse(StringArgumentType.getString(context, "color")))))))
-				.then(CommandManager.literal("delete")
-						.then(CommandManager.argument("name", StringArgumentType.string())
+				.then(Commands.literal("delete")
+						.then(Commands.argument("name", StringArgumentType.string())
 								.suggests(NcsvCommand::suggestRingNames)
 								.executes(context -> delete(context, StringArgumentType.getString(context, "name")))))
-				.then(CommandManager.literal("audio")
-						.then(CommandManager.argument("name", StringArgumentType.string())
+				.then(Commands.literal("audio")
+						.then(Commands.argument("name", StringArgumentType.string())
 								.suggests(NcsvCommand::suggestRingNames)
-								.then(CommandManager.argument("file", StringArgumentType.word())
-										.suggests((context, builder) -> CommandSource.suggestMatching(NcsvAudioFiles.listAvailable(), builder))
+								.then(Commands.argument("file", StringArgumentType.word())
+										.suggests((context, builder) -> SharedSuggestionProvider.suggest(NcsvAudioFiles.listAvailable(), builder))
 										.executes(context -> audio(context,
 												StringArgumentType.getString(context, "name"),
 												StringArgumentType.getString(context, "file"))))))
-				.then(CommandManager.literal("stop")
-						.then(CommandManager.argument("name", StringArgumentType.string())
+				.then(Commands.literal("stop")
+						.then(Commands.argument("name", StringArgumentType.string())
 								.suggests(NcsvCommand::suggestRingNames)
 								.executes(context -> stop(context, StringArgumentType.getString(context, "name")))))
-				.then(CommandManager.literal("list")
+				.then(Commands.literal("list")
 						.executes(NcsvCommand::list)));
 	}
 
@@ -73,24 +72,24 @@ public final class NcsvCommand {
 	// Sub commands
 	// ------------------------------------------------------------------
 
-	private static int create(CommandContext<ServerCommandSource> context, String name, int color) throws CommandSyntaxException {
-		ServerCommandSource source = context.getSource();
-		PlayerEntity player = source.getPlayerOrThrow();
+	private static int create(CommandContext<CommandSourceStack> context, String name, int color) throws CommandSyntaxException {
+		CommandSourceStack source = context.getSource();
+		ServerPlayer player = source.getPlayerOrException();
 
 		String trimmed = name.trim();
 
 		if (trimmed.isEmpty()) {
-			source.sendError(gray("The ring name must not be empty."));
+			source.sendFailure(gray("The ring name must not be empty."));
 			return 0;
 		}
 
 		if (trimmed.length() > 32) {
-			source.sendError(gray("The ring name must not be longer than 32 characters."));
+			source.sendFailure(gray("The ring name must not be longer than 32 characters."));
 			return 0;
 		}
 
 		if (color < 0) {
-			source.sendError(gray("Unknown colour. Use a name such as ")
+			source.sendFailure(gray("Unknown colour. Use a name such as ")
 					.append(yellow("yellow")).append(gray(", ")).append(yellow("cyan"))
 					.append(gray(", ")).append(yellow("magenta"))
 					.append(gray(" or a hex value such as ")).append(yellow("#FF8800")).append(gray(".")));
@@ -98,74 +97,75 @@ public final class NcsvCommand {
 		}
 
 		if (NcsvRingIndex.exists(source.getServer(), trimmed)) {
-			source.sendError(gray("A ring named ").append(yellow(trimmed)).append(gray(" already exists.")));
+			source.sendFailure(gray("A ring named ").append(yellow(trimmed)).append(gray(" already exists.")));
 			return 0;
 		}
 
-		if (!player.isOnGround()) {
-			source.sendError(gray("You have to stand on a block to create a ring."));
+		if (!player.onGround()) {
+			source.sendFailure(gray("You have to stand on a block to create a ring."));
 			return 0;
 		}
 
-		BlockPos feet = player.getBlockPos();
+		BlockPos feet = player.blockPosition();
+		ServerLevel level = source.getLevel();
+		BlockPos below = feet.below();
 
-		if (!source.getWorld().getBlockState(feet.down()).isSolidBlock(source.getWorld(), feet.down())) {
-			source.sendError(gray("You have to stand on a solid block to create a ring."));
+		if (!level.getBlockState(below).isSolidRender()) {
+			source.sendFailure(gray("You have to stand on a solid block to create a ring."));
 			return 0;
 		}
 
-		ServerWorld world = source.getWorld();
-		NcsvRingEntity ring = new NcsvRingEntity(NcsvEntities.RING, world);
+		NcsvRingEntity ring = new NcsvRingEntity(NcsvEntities.RING, level);
 
-		ring.setPosition(player.getX(), player.getY() + SPAWN_HEIGHT, player.getZ());
+		ring.setPos(player.getX(), player.getY() + SPAWN_HEIGHT, player.getZ());
 		ring.setRingName(trimmed);
 		ring.setRingColor(color);
-		ring.setCustomName(Text.literal(trimmed).formatted(Formatting.WHITE));
+		ring.setCustomName(Component.literal(trimmed).withStyle(ChatFormatting.WHITE));
 
-		world.spawnEntity(ring);
-		NcsvRingIndex.register(world, ring);
+		level.addFreshEntity(ring);
+		NcsvRingIndex.register(level, ring);
 
-		source.sendFeedback(() -> gray("Created ring ").append(yellow(trimmed)).append(gray(".")), true);
+		source.sendSuccess(() -> gray("Created ring ").append(yellow(trimmed)).append(gray(".")), true);
 		return 1;
 	}
 
-	private static int delete(CommandContext<ServerCommandSource> context, String name) {
-		ServerCommandSource source = context.getSource();
+	private static int delete(CommandContext<CommandSourceStack> context, String name) {
+		CommandSourceStack source = context.getSource();
 		NcsvRingEntity ring = NcsvRingIndex.find(source.getServer(), name);
 
 		if (ring == null) {
-			source.sendError(gray("There is no ring named ").append(yellow(name)).append(gray(".")));
+			source.sendFailure(gray("There is no ring named ").append(yellow(name)).append(gray(".")));
 			return 0;
 		}
 
 		String ringName = ring.getRingName();
 		ring.setAudioFile("", 0L);
-		ring.remove(Entity.RemovalReason.DISCARDED);
+		ring.discard();
 		NcsvRingIndex.unregister(ring);
 
-		source.sendFeedback(() -> gray("Deleted ring ").append(yellow(ringName)).append(gray(".")), true);
+		source.sendSuccess(() -> gray("Deleted ring ").append(yellow(ringName)).append(gray(".")), true);
 		return 1;
 	}
 
-	private static int audio(CommandContext<ServerCommandSource> context, String name, String file) {
-		ServerCommandSource source = context.getSource();
+	private static int audio(CommandContext<CommandSourceStack> context, String name, String file) {
+		CommandSourceStack source = context.getSource();
 		NcsvRingEntity ring = NcsvRingIndex.find(source.getServer(), name);
 
 		if (ring == null) {
-			source.sendError(gray("There is no ring named ").append(yellow(name)).append(gray(".")));
+			source.sendFailure(gray("There is no ring named ").append(yellow(name)).append(gray(".")));
 			return 0;
 		}
 
 		String trimmedFile = file.trim();
 
 		if (!NcsvAudioFiles.isSafeFileName(trimmedFile)) {
-			source.sendError(gray("Invalid file name. Only plain file names inside ")
+			source.sendFailure(gray("Invalid file name. Only plain file names inside ")
 					.append(yellow("ncsv/audios")).append(gray(" are allowed.")));
 			return 0;
 		}
 
 		if (!NcsvAudioFiles.hasSupportedExtension(trimmedFile)) {
-			source.sendError(gray("Unsupported file type. Only ").append(yellow(".ogg"))
+			source.sendFailure(gray("Unsupported file type. Only ").append(yellow(".ogg"))
 					.append(gray(" and ")).append(yellow(".mp3")).append(gray(" files can be played.")));
 			return 0;
 		}
@@ -173,49 +173,49 @@ public final class NcsvCommand {
 		try {
 			NcsvAudioFiles.resolve(trimmedFile);
 		} catch (IOException e) {
-			source.sendError(gray("Audio file ").append(yellow(trimmedFile))
+			source.sendFailure(gray("Audio file ").append(yellow(trimmedFile))
 					.append(gray(" was not found in ")).append(yellow("ncsv/audios")).append(gray(".")));
 			return 0;
 		}
 
-		long startTime = source.getWorld().getLevelProperties().getTime();
+		long startTime = source.getLevel().getLevelData().getGameTime();
 		ring.setAudioFile(trimmedFile, startTime);
 
-		source.sendFeedback(() -> gray("Playing ").append(yellow(trimmedFile))
+		source.sendSuccess(() -> gray("Playing ").append(yellow(trimmedFile))
 				.append(gray(" on ring ")).append(yellow(ring.getRingName())).append(gray(".")), true);
 		return 1;
 	}
 
-	private static int stop(CommandContext<ServerCommandSource> context, String name) {
-		ServerCommandSource source = context.getSource();
+	private static int stop(CommandContext<CommandSourceStack> context, String name) {
+		CommandSourceStack source = context.getSource();
 		NcsvRingEntity ring = NcsvRingIndex.find(source.getServer(), name);
 
 		if (ring == null) {
-			source.sendError(gray("There is no ring named ").append(yellow(name)).append(gray(".")));
+			source.sendFailure(gray("There is no ring named ").append(yellow(name)).append(gray(".")));
 			return 0;
 		}
 
 		if (ring.getAudioFile().isEmpty()) {
-			source.sendError(gray("Ring ").append(yellow(ring.getRingName())).append(gray(" is not playing anything.")));
+			source.sendFailure(gray("Ring ").append(yellow(ring.getRingName())).append(gray(" is not playing anything.")));
 			return 0;
 		}
 
 		ring.setAudioFile("", 0L);
 
-		source.sendFeedback(() -> gray("Stopped ring ").append(yellow(ring.getRingName())).append(gray(".")), true);
+		source.sendSuccess(() -> gray("Stopped ring ").append(yellow(ring.getRingName())).append(gray(".")), true);
 		return 1;
 	}
 
-	private static int list(CommandContext<ServerCommandSource> context) {
-		ServerCommandSource source = context.getSource();
+	private static int list(CommandContext<CommandSourceStack> context) {
+		CommandSourceStack source = context.getSource();
 		List<String> names = NcsvRingIndex.names(source.getServer());
 
 		if (names.isEmpty()) {
-			source.sendFeedback(() -> gray("No rings yet. Use ").append(yellow("/ncsv create <name>")).append(gray(".")), false);
+			source.sendSuccess(() -> gray("No rings yet. Use ").append(yellow("/ncsv create <name>")).append(gray(".")), false);
 			return 0;
 		}
 
-		source.sendFeedback(() -> gray("Rings: ").append(yellow(String.join(", ", names))), false);
+		source.sendSuccess(() -> gray("Rings: ").append(yellow(String.join(", ", names))), false);
 		return names.size();
 	}
 
@@ -223,16 +223,16 @@ public final class NcsvCommand {
 	// Helpers
 	// ------------------------------------------------------------------
 
-	private static CompletableFuture<Suggestions> suggestRingNames(CommandContext<ServerCommandSource> context,
+	private static CompletableFuture<Suggestions> suggestRingNames(CommandContext<CommandSourceStack> context,
 			SuggestionsBuilder builder) {
-		return CommandSource.suggestMatching(NcsvRingIndex.names(context.getSource().getServer()), builder);
+		return SharedSuggestionProvider.suggest(NcsvRingIndex.names(context.getSource().getServer()), builder);
 	}
 
-	private static MutableText gray(String text) {
-		return Text.literal(text).formatted(Formatting.GRAY);
+	private static MutableComponent gray(String text) {
+		return Component.literal(text).withStyle(ChatFormatting.GRAY);
 	}
 
-	private static MutableText yellow(String text) {
-		return Text.literal(text).formatted(Formatting.YELLOW);
+	private static MutableComponent yellow(String text) {
+		return Component.literal(text).withStyle(ChatFormatting.YELLOW);
 	}
 }

@@ -15,8 +15,8 @@ import com.ncsv.ncsvisualizer.entity.NcsvRingEntity;
 import com.ncsv.ncsvisualizer.util.NcsvAudioFiles;
 import com.ncsv.ncsvisualizer.util.NcsvPaths;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.sound.SoundCategory;
+import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundSource;
 
 /**
  * Keeps track of the audio that is played by the visualizer rings.
@@ -58,7 +58,7 @@ public final class NcsvAudioEngine {
 	 * Makes sure that the given ring plays the audio it is supposed to play and
 	 * returns the current spectrum (or {@code null} when nothing is playing).
 	 */
-	public NcsvSpectrum sync(NcsvRingEntity ring, long worldTime, MinecraftClient client) {
+	public NcsvSpectrum sync(NcsvRingEntity ring, long worldTime, Minecraft client) {
 		int id = ring.getId();
 		String file = ring.getAudioFile();
 		NcsvPlayback playback = this.playbacks.get(id);
@@ -124,7 +124,7 @@ public final class NcsvAudioEngine {
 	}
 
 	/** Called once per client tick. */
-	public void tick(MinecraftClient client) {
+	public void tick(Minecraft client) {
 		this.tick++;
 
 		float volume = this.volume(client);
@@ -189,8 +189,8 @@ public final class NcsvAudioEngine {
 		}
 	}
 
-	private float volume(MinecraftClient client) {
-		return client.options.getSoundVolume(SoundCategory.RECORDS);
+	private float volume(Minecraft client) {
+		return client.options.getSoundSourceVolume(SoundSource.RECORDS);
 	}
 
 	private void beginDecode(int entityId, String fileName, long startTime) {

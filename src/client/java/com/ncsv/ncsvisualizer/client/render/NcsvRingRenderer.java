@@ -1,18 +1,18 @@
 package com.ncsv.ncsvisualizer.client.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+
 import com.ncsv.ncsvisualizer.client.audio.NcsvAudioEngine;
 import com.ncsv.ncsvisualizer.client.audio.NcsvSpectrum;
 import com.ncsv.ncsvisualizer.entity.NcsvRingEntity;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.state.EntityRenderState;
-import net.minecraft.client.render.state.CameraRenderState;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.state.CameraRenderState;
 
 /**
  * Draws a visualizer ring.
@@ -21,15 +21,15 @@ import net.minecraft.client.util.math.MatrixStack;
  * the camera of the player that looks at it.
  */
 public class NcsvRingRenderer extends EntityRenderer<NcsvRingEntity, NcsvRingRenderState> {
-	private final RenderLayer layer;
+	private final RenderType layer;
 
-	public NcsvRingRenderer(EntityRendererFactory.Context context) {
+	public NcsvRingRenderer(EntityRendererProvider.Context context) {
 		super(context);
 
-		this.layer = NcsvRenderLayers.of("ncsv_ring", RenderSetup.builder(NcsvRenderPipelines.RING)
-				.texture("Sampler0", NcsvSpectrumTexture.IDENTIFIER)
-				.translucent()
-				.build());
+		this.layer = RenderType.create("ncsv_ring", RenderSetup.builder(NcsvRenderPipelines.RING)
+				.withTexture("Sampler0", NcsvSpectrumTexture.IDENTIFIER)
+				.bufferSize(262144)
+				.createRenderSetup());
 	}
 
 	@Override
@@ -38,34 +38,35 @@ public class NcsvRingRenderer extends EntityRenderer<NcsvRingEntity, NcsvRingRen
 	}
 
 	@Override
-	public void updateRenderState(NcsvRingEntity entity, NcsvRingRenderState state, float tickProgress) {
-		super.updateRenderState(entity, state, tickProgress);
+	public void extractRenderState(NcsvRingEntity entity, NcsvRingRenderState state, float partialTick) {
+		super.extractRenderState(entity, state, partialTick);
 
-		MinecraftClient client = MinecraftClient.getInstance();
+		Minecraft client = Minecraft.getInstance();
 		NcsvSpectrum spectrum = null;
 
-		if (client.world != null) {
+		if (client.level != null) {
 			spectrum = NcsvAudioEngine.getInstance()
-					.sync(entity, client.world.getLevelProperties().getTime(), client);
+					.sync(entity, client.level.getLevelData().getGameTime(), client);
 		}
 
 		state.spectrumRow = NcsvSpectrumTexture.getInstance()
 				.update(entity.getId(), entity.getRingColor(), spectrum);
 
 		// A slow, seamless animation phase that is derived from the age of the ring.
-		state.phase = (float) ((state.age / 400.0F) % 1.0F);
+		state.phase = (float) ((state.ageInTicks / 400.0F) % 1.0F);
 	}
 
 	@Override
-	public void render(NcsvRingRenderState state, MatrixStack matrices, OrderedRenderCommandQueue queue,
+	public void submit(NcsvRingRenderState state, PoseStack poseStack, SubmitNodeCollector collector,
 			CameraRenderState cameraState) {
 		// Billboard: rotate the ring so that it faces the camera.
-		matrices.multiply(cameraState.orientation);
-
-		queue.submitCustom(matrices, this.layer, state);
+		poseStack.pushPose();
+		poseStack.mulPose(cameraState.orientation);
+		collector.submitCustomGeometry(poseStack, this.layer, state);
+		poseStack.popPose();
 
 		// Draws the name tag of the ring (if it has one).
-		super.render(state, matrices, queue, cameraState);
+		super.submit(state, poseStack, collector, cameraState);
 
 		NcsvSpectrumTexture.getInstance().flush();
 	}
