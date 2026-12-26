@@ -1,0 +1,72 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'maven-publish'
+}
+
+version = project.version
+group = project.group
+
+repositories {
+	mavenCentral()
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	// RenderLayer.of(String, RenderSetup) is package private in vanilla, we need
+	// it to build a RenderLayer that is backed by our own RenderPipeline.
+	accessWidenerPath = file("src/main/resources/ncsv.accesswidener")
+
+	mods {
+		"${project.mod_id}" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// LWJGL (the STB vorbis decoder and OpenAL) already ships with Minecraft, we
+	// only need it on the compile classpath as well.
+	implementation "org.lwjgl:lwjgl-stb:${project.lwjgl_version}"
+	implementation "org.lwjgl:lwjgl-openal:${project.lwjgl_version}"
+
+	// Pure Java MP3 decoder. It is shipped as a separate, replaceable jar so
+	// that the LGPL licence of JLayer is respected.
+	implementation "javazoom:jlayer:${project.jlayer_version}"
+	include "javazoom:jlayer:${project.jlayer_version}"
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from("LICENSE") {
+		rename { "${it}_${projectName}" }
+	}
+}

@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "ncsv_visualizer",
+	"version": "${version}",
+	"name": "NCS Visualizer",
+	"description": "A NoCopyrightSounds-style 3D audio visualizer ring. Spawn glowing neon rings that pulse to the music playing on them.",
+	"authors": [
+		"NCS Visualizer contributors"
+	],
+	"contact": {
+		"homepage": "https://github.com/AmoxicillinMediaTek/ncs-visualizer",
+		"sources": "https://github.com/AmoxicillinMediaTek/ncs-visualizer"
+	},
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.ncsv.ncsvisualizer.NcsvMod"
+		],
+		"client": [
+			"com.ncsv.ncsvisualizer.client.NcsvClient"
+		]
+	},
+	"accessWidener": "ncsv.accesswidener",
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
