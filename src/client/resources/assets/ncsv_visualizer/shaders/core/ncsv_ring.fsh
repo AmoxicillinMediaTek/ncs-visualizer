@@ -58,8 +58,8 @@ float sparkleField(float angle, float normalizedRadius, float phase, float energ
     float distance = length(local - center);
     float twinkle = 0.45 + 0.55 * sin(phase * TAU * 3.0 + seed * 41.0);
 
-    return smoothstep(0.11, 0.0, distance) * twinkle * (0.35 + energy * 0.85)
-        * smoothstep(0.92, 0.25, normalizedRadius);
+    return (1.0 - smoothstep(0.0, 0.11, distance)) * twinkle * (0.35 + energy * 0.85)
+        * (1.0 - smoothstep(0.25, 0.92, normalizedRadius));
 }
 
 void main() {
@@ -90,14 +90,21 @@ void main() {
         int band = int(floor(angle * float(BAND_COUNT)));
         vec4 bandData = texelFetch(Sampler0, ivec2(band, row), 0);
 
-        float wave = 0.09 * (sin(angle * TAU * 3.0 + phase * TAU * 5.0) * 0.65
-            + sin(angle * TAU * 7.0 - phase * TAU * 3.0) * 0.35);
+        float wave = 0.0;
 
-        if (idle < 0.5) {
-            wave += 0.05 * bandData.r
+        if (idle > 0.5) {
+            // Gentle idle animation when nothing is playing.
+            wave = 0.09 * (0.5 + 0.5 * (sin(angle * TAU * 3.0 + phase * TAU * 5.0) * 0.65
+                + sin(angle * TAU * 7.0 - phase * TAU * 3.0) * 0.35));
+        } else {
+            // The spectrum pushes the edge in and out.
+            wave = 0.05 * bandData.r
                 + 0.10 * bandData.b
-                + 0.045 * sin(angle * TAU * 5.0 + phase * TAU * 7.0) * globalData.g;
+                + 0.045 * (0.5 + 0.5 * sin(angle * TAU * 5.0 + phase * TAU * 7.0)) * globalData.g;
         }
+
+        // The edge must never reach beyond the mesh geometry.
+        wave = clamp(wave, 0.0, 0.30);
 
         float edgeRadius = MESH_OUTER * scale * (1.0 - wave);
         float radius = radiusOf(layerIndex, radialFactor) * scale;
@@ -112,7 +119,7 @@ void main() {
         vec2 cell = fract(grid);
         vec2 distance = abs(cell - 0.5) * 2.0;
         float lines = max(smoothstep(0.78, 1.0, distance.x), smoothstep(0.78, 1.0, distance.y));
-        float dots = smoothstep(0.36, 0.06, length(cell - 0.5) * 2.0);
+        float dots = 1.0 - smoothstep(0.06, 0.36, length(cell - 0.5) * 2.0);
         float pattern = max(lines * 0.50, dots * 0.90);
 
         float fade = smoothstep(0.16, 0.92, normalized);

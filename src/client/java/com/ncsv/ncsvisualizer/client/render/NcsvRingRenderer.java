@@ -26,7 +26,7 @@ public class NcsvRingRenderer extends EntityRenderer<NcsvRingEntity, NcsvRingRen
 	public NcsvRingRenderer(EntityRendererFactory.Context context) {
 		super(context);
 
-		this.layer = RenderLayer.of("ncsv_ring", RenderSetup.builder(NcsvRenderPipelines.RING)
+		this.layer = NcsvRenderLayers.of("ncsv_ring", RenderSetup.builder(NcsvRenderPipelines.RING)
 				.texture("Sampler0", NcsvSpectrumTexture.IDENTIFIER)
 				.translucent()
 				.build());

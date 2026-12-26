@@ -13,10 +13,6 @@ repositories {
 loom {
 	splitEnvironmentSourceSets()
 
-	// RenderLayer.of(String, RenderSetup) is package private in vanilla, we need
-	// it to build a RenderLayer that is backed by our own RenderPipeline.
-	accessWidenerPath = file("src/main/resources/ncsv.accesswidener")
-
 	mods {
 		"${project.mod_id}" {
 			sourceSet sourceSets.main
